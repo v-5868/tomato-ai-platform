@@ -3,12 +3,12 @@ export interface ModelPricing {
   outputInrPer1k: number;
 }
 
-// Indicative INR pricing per 1,000 tokens (adjust to match billing rate sheet)
+// List prices in INR per 1,000 tokens, at about 86 rupees per dollar
 export const MODEL_PRICING_INR: Record<string, ModelPricing> = {
-  "gpt-4o-mini": { inputInrPer1k: 0.013, outputInrPer1k: 0.052 },
-  "gpt-4o": { inputInrPer1k: 0.215, outputInrPer1k: 0.86 },
-  "claude-haiku-5-5": { inputInrPer1k: 0.0086, outputInrPer1k: 0.043 },
-  "claude-sonnet-5-5": { inputInrPer1k: 0.172, outputInrPer1k: 0.86 },
+  "openai/gpt-oss-20b": { inputInrPer1k: 0.00645, outputInrPer1k: 0.0258 },
+  "openai/gpt-oss-120b": { inputInrPer1k: 0.0129, outputInrPer1k: 0.0516 },
+  "gemini-3.5-flash-lite": { inputInrPer1k: 0.0258, outputInrPer1k: 0.215 },
+  "gemini-3.8-flash": { inputInrPer1k: 0.0645, outputInrPer1k: 0.3225 },
 };
 
 const DEFAULT_PRICING: ModelPricing = {

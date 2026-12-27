@@ -42,15 +42,15 @@ describe("Routing & Chaos Hook", () => {
   });
 
   it("parses X-Tomato-Chaos fail-provider header", () => {
-    assert.equal(parseChaosFailProvider("fail-provider=openai"), "openai");
-    assert.equal(parseChaosFailProvider("fail-provider=anthropic"), "anthropic");
+    assert.equal(parseChaosFailProvider("fail-provider=groq"), "groq");
+    assert.equal(parseChaosFailProvider("fail-provider=gemini"), "gemini");
     assert.equal(parseChaosFailProvider("fail-provider=unknown"), null);
   });
 });
 
 describe("Pricing", () => {
   it("computes INR cost accurately", () => {
-    const cost = calculateCostInr("gpt-4o-mini", 1000, 1000);
-    assert.equal(cost, 0.065);
+    const cost = calculateCostInr("openai/gpt-oss-20b", 1000, 1000);
+    assert.equal(cost, 0.03225);
   });
 });

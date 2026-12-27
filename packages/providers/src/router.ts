@@ -1,5 +1,4 @@
-import { anthropicAdapter } from "./anthropic.js";
-import { openaiAdapter } from "./openai.js";
+import { geminiAdapter, groqAdapter } from "./openai.js";
 import { ProviderAdapter, ProviderName } from "./types.js";
 
 export interface RouteCandidate {
@@ -8,30 +7,26 @@ export interface RouteCandidate {
 }
 
 export const ADAPTERS: Record<ProviderName, ProviderAdapter> = {
-  openai: openaiAdapter,
-  anthropic: anthropicAdapter,
+  gemini: geminiAdapter,
+  groq: groqAdapter,
 };
 
+const g20 = { provider: "groq", model: "openai/gpt-oss-20b" } as const;
+const g120 = { provider: "groq", model: "openai/gpt-oss-120b" } as const;
+const lite = { provider: "gemini", model: "gemini-3.5-flash-lite" } as const;
+const flash = { provider: "gemini", model: "gemini-3.8-flash" } as const;
+
 const POLICY_ROUTES: Record<"cheapest" | "fastest" | "quality", RouteCandidate[]> = {
-  cheapest: [
-    { provider: "anthropic", model: "claude-haiku-5-5" },
-    { provider: "openai", model: "gpt-4o-mini" },
-  ],
-  fastest: [
-    { provider: "openai", model: "gpt-4o-mini" },
-    { provider: "anthropic", model: "claude-haiku-5-5" },
-  ],
-  quality: [
-    { provider: "anthropic", model: "claude-sonnet-5-5" },
-    { provider: "openai", model: "gpt-4o" },
-  ],
+  cheapest: [g20, lite],
+  fastest: [g20, lite],
+  quality: [flash, g120],
 };
 
 const KNOWN_MODELS: Record<string, ProviderName> = {
-  "gpt-4o-mini": "openai",
-  "gpt-4o": "openai",
-  "claude-haiku-5-5": "anthropic",
-  "claude-sonnet-5-5": "anthropic",
+  "openai/gpt-oss-20b": "groq",
+  "openai/gpt-oss-120b": "groq",
+  "gemini-3.5-flash-lite": "gemini",
+  "gemini-3.8-flash": "gemini",
 };
 
 /**
@@ -62,7 +57,7 @@ export function parseChaosFailProvider(headerValue: string | undefined): Provide
   const match = headerValue.match(/fail-provider\s*=\s*([a-z0-9_-]+)/i);
   if (!match) return null;
   const candidate = match[1].toLowerCase();
-  if (candidate === "openai" || candidate === "anthropic") {
+  if (candidate === "gemini" || candidate === "groq") {
     return candidate;
   }
   return null;

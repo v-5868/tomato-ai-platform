@@ -1,6 +1,6 @@
-export type ProviderName = "openai" | "anthropic";
+export type ProviderName = "gemini" | "groq";
 
-export const CANONICAL_PROVIDERS: ProviderName[] = ["openai", "anthropic"];
+export const CANONICAL_PROVIDERS: ProviderName[] = ["gemini", "groq"];
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";

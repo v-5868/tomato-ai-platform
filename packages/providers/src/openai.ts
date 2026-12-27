@@ -4,6 +4,7 @@ import {
   ChatCompletionResponse,
   ProviderAdapter,
   ProviderError,
+  ProviderName,
   StreamChunk,
   TokenUsage,
 } from "./types.js";
@@ -12,23 +13,28 @@ function isRetryableStatus(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
-export const openaiAdapter: ProviderAdapter = {
-  name: "openai",
+function compatibleAdapter(
+  name: ProviderName,
+  baseUrl: string,
+  apiKey: string,
+): ProviderAdapter {
+  return {
+  name,
 
   async chat(
     req: ChatCompletionRequest,
     model: string,
     signal: AbortSignal,
   ): Promise<ChatCompletionResponse> {
-    if (!env.OPENAI_API_KEY) {
-      throw new ProviderError("openai", "OPENAI_API_KEY not configured", 503, true);
+    if (!apiKey) {
+      throw new ProviderError(name, `${name} API key not configured`, 503, true);
     }
 
-    const res = await fetch(`${env.OPENAI_BASE_URL}/chat/completions`, {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         ...req,
@@ -41,15 +47,15 @@ export const openaiAdapter: ProviderAdapter = {
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new ProviderError(
-        "openai",
-        `OpenAI error ${res.status}: ${body.slice(0, 300)}`,
+        name,
+        `${name} error ${res.status}: ${body.slice(0, 300)}`,
         res.status,
         isRetryableStatus(res.status),
       );
     }
 
     const data = (await res.json()) as ChatCompletionResponse;
-    return { ...data, provider: "openai" };
+    return { ...data, provider: name };
   },
 
   async chatStream(
@@ -58,15 +64,15 @@ export const openaiAdapter: ProviderAdapter = {
     signal: AbortSignal,
     onChunk: (chunk: StreamChunk) => void,
   ): Promise<{ usage?: TokenUsage; accumulatedText: string }> {
-    if (!env.OPENAI_API_KEY) {
-      throw new ProviderError("openai", "OPENAI_API_KEY not configured", 503, true);
+    if (!apiKey) {
+      throw new ProviderError(name, `${name} API key not configured`, 503, true);
     }
 
-    const res = await fetch(`${env.OPENAI_BASE_URL}/chat/completions`, {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         ...req,
@@ -80,8 +86,8 @@ export const openaiAdapter: ProviderAdapter = {
     if (!res.ok || !res.body) {
       const body = await res.text().catch(() => "");
       throw new ProviderError(
-        "openai",
-        `OpenAI stream error ${res.status}: ${body.slice(0, 300)}`,
+        name,
+        `${name} stream error ${res.status}: ${body.slice(0, 300)}`,
         res.status || 502,
         isRetryableStatus(res.status || 502),
       );
@@ -120,3 +126,7 @@ export const openaiAdapter: ProviderAdapter = {
     return { usage, accumulatedText };
   },
 };
+}
+
+export const geminiAdapter = compatibleAdapter("gemini", env.GEMINI_BASE_URL, env.GEMINI_API_KEY);
+export const groqAdapter = compatibleAdapter("groq", env.GROQ_BASE_URL, env.GROQ_API_KEY);
