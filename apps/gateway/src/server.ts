@@ -1,4 +1,4 @@
-import crypto from "node:crypto";
+﻿import crypto from "node:crypto";
 import cors from "@fastify/cors";
 import Fastify, { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -105,6 +105,8 @@ function openAiError(
 
 const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
+
+app.get("/", async () => ({ name: "Tomato AI Gateway", status: "ok", chat: "POST /v1/chat/completions" }));
 
 app.get("/health", async () => {
   return { status: "ok", eval_mode: env.EVAL_MODE };
@@ -608,3 +610,4 @@ const start = async () => {
 };
 
 start();
+
