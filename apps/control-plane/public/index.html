@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato AI Platform</title>
+<style>
+:root{--bg:#f6f8f5;--card:#fff;--ink:#17241c;--soft:#5b6b60;--line:#d5ddd5;--red:#c0311d;--vine:#2f6b3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background:var(--vine);color:#fff;padding:16px 24px;display:flex;gap:24px;flex-wrap:wrap;align-items:center}
+h1{font-size:20px;margin:0 auto 0 0}main{padding:24px;max-width:1100px}
+button{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+nav button[aria-current=true]{background:var(--red);border-color:var(--red);color:#fff}
+input,select,textarea{font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;min-width:0}
+form{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:24px}label{display:grid;font-size:13px;color:var(--soft)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--soft)}
+.bar{width:140px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+#msg{margin:0 0 16px;font-weight:600;color:var(--red);word-break:break-all}textarea{width:100%}
+</style>
+<header><h1>Tomato AI Platform</h1><nav></nav><button id="out">Change token</button></header>
+<main><p id="msg" role="status"></p><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s);
+// Builds elements with text nodes only, so data is never read as HTML
+const h=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.flat().filter(k=>k!=null));return e};
+const say=t=>$("#msg").textContent=t;
+let token=sessionStorage.getItem("t")||"",page="Dashboard";
+async function api(path,method="GET",body){
+  const r=await fetch("/admin/"+path,{method,headers:{authorization:"Bearer "+token,...(body&&{"content-type":"application/json"})},body:body&&JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw Error(d.message||d.error);return d}
+const act=fn=>async e=>{e&&e.preventDefault();try{say("");await fn(e)}catch(x){say(x.message)}};
+const table=(heads,rows,empty)=>rows.length?h("div",{className:"scroll"},h("table",{},h("tr",{},heads.map(x=>h("th",{},x))),rows.map(r=>h("tr",{},r.map(c=>h("td",{},c)))))):h("p",{},empty);
+const field=(label,name,extra={})=>h("label",{},label,h("input",{name,required:true,...extra}));
+const btn=(text,fn)=>h("button",{type:"button",onclick:act(fn)},text);
+const form=(button,fields,send)=>h("form",{onsubmit:act(e=>send(Object.fromEntries(new FormData(e.target))))},fields,h("button",{},button));
+const ms=v=>v==null?"–":Math.round(v)+" ms";
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"–";
+function spend(t){const p=t.budget_inr?Math.min(100,100*t.spent_inr/t.budget_inr):100;
+  const i=h("i");i.style.width=p+"%";i.style.background=`color-mix(in srgb,var(--red) ${p}%,var(--vine))`;
+  return h("div",{},`₹${t.spent_inr.toFixed(4)} of ₹${t.budget_inr}`,h("div",{className:"bar"},i))}
+const showKey=d=>say("Copy this key now, it is shown only once: "+d.api_key);
+async function edit(t){
+  $("#view").replaceChildren(h("h2",{},"Edit "+t.name),form("Save team",[
+    field("Requests per minute","rpm_limit",{type:"number",min:1,value:t.rpm_limit}),
+    field("Budget ₹","budget_inr",{type:"number",min:0,step:"any",value:t.budget_inr}),
+    h("label",{},"Routing",h("select",{name:"route_policy"},["cheapest","fastest","quality"].map(v=>h("option",{selected:v===t.route_policy},v)))),
+    field("Blocked topics, comma separated","blocked_topics",{required:false,value:t.blocked_topics.join(", ")})],
+    async f=>{await api("teams/"+t.id,"PATCH",{route_policy:f.route_policy,rpm_limit:+f.rpm_limit,budget_inr:+f.budget_inr,blocked_topics:f.blocked_topics.split(",").map(s=>s.trim()).filter(Boolean)});await show()}))}
+const pages={
+  async Dashboard(){const d=await api("teams");return[table(["Team","Spend","Requests","p50","p95","Errors","Cache hits"],
+    d.map(t=>[t.name,spend(t),t.requests,ms(t.p50),ms(t.p95),pct(t.errors,t.requests),pct(t.hits,t.requests)]),"No teams yet. Create one under Teams.")]},
+  async Teams(){const d=await api("teams");return[form("Create team",[field("Team name","name")],async f=>{const k=await api("teams","POST",f);await show();showKey(k)}),
+    table(["Team","Routing","Limits","Active keys",""],d.map(t=>[t.name,t.route_policy,`${t.rpm_limit}/min, ₹${t.budget_inr}`,
+      t.keys.map(k=>h("div",{},k.prefix+"… ",btn("Revoke",async()=>{await api("keys/"+k.id,"DELETE");await show()}))),
+      [btn("Edit",()=>edit(t)),btn("New key",async()=>{const k=await api(`teams/${t.id}/keys`,"POST");await show();showKey(k)})]]),"No teams yet.")]},
+  async Traces(){const d=await api("traces");return[btn("Refresh",show),table(["Time","Team","Model","Tokens","Cost","Latency","Status","Notes"],
+    d.map(r=>[new Date(r.created_at).toLocaleString(),r.team,r.selected_model||"–",r.tokens,"₹"+r.cost_inr.toFixed(4),ms(r.latency_ms),r.status_code,
+      [r.fallback_used&&"fallback",r.cache_hit&&"cache hit"].filter(Boolean).join(", ")]),"No traces yet. Start the worker and send a request.")]},
+  async Prompts(){const d=await api("prompts");return[form("Save version",[field("Name","name"),field("Version","version"),
+      h("label",{style:"flex-basis:100%"},"Template, with {{variables}}",h("textarea",{name:"template",rows:3,required:true}))],
+      async f=>{await api("prompts","POST",f);await show()}),
+    table(["Prompt","Version","Template",""],d.map(p=>[p.name,p.version,p.template,p.is_live?"Live":btn("Promote",async()=>{await api(`prompts/${p.id}/promote`,"POST");await show()})]),"No prompts yet.")]}};
+async function show(){
+  $("nav").replaceChildren(...Object.keys(pages).map(n=>{const b=btn(n,async()=>{page=n;await show()});b.ariaCurrent=n===page;return b}));
+  if(!token){$("#view").replaceChildren(form("Sign in",[field("Admin token","t",{type:"password"})],async f=>{token=f.t;sessionStorage.setItem("t",token);await show()}));return}
+  $("#view").replaceChildren(...await pages[page]())}
+$("#out").onclick=act(async()=>{token="";sessionStorage.removeItem("t");await show()});
+act(show)();
+</script></html>
